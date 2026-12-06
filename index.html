@@ -225,11 +225,23 @@ function anchoF(forma,u){
     case 'tira':{const b=0.35+0.65*Math.min(1,u*4);return u<0.86?b:b*Math.sqrt(Math.max(0,1-Math.pow((u-0.86)/0.14,2)));}
     case 'abanico':return(0.18+0.82*sstep(0,0.72,u))*Math.sqrt(Math.max(0,1-Math.pow(Math.max(0,u-0.66)/0.34,2)));
     case 'copa':return(0.3+0.7*sstep(0,0.62,u))*Math.pow(Math.max(0,1-Math.pow(Math.max(0,u-0.6)/0.4,2.2)),0.55);
+    case 'reves':return Math.pow(1-u,.75)*(1+.35*Math.sin(Math.PI*u));
     case 'hoja':return Math.pow(Math.sin(Math.PI*u),0.75)*(0.5+0.5*Math.min(1,u*2.5));
     default:return Math.pow(Math.sin(Math.PI*u),0.55)*(0.35+0.65*Math.min(1,u*1.8));
   }
 }
 function formaPetalo(L,W,f,r){
+  if(f.curl){
+    // el eje se dobla cada vez más hacia la punta: el pétalo se enrolla hacia afuera
+    const N=30,der=[],izq=[],cen=[],ph=r()*TAU;let px=0,py=0;const ds=L/N;
+    for(let i=0;i<=N;i++){const u=i/N,th=f.lado*f.curl*Math.PI*.95*Math.pow(u,2.9);
+      let w=W*anchoF(f.forma,u)*(1-.42*f.curl*sstep(.5,1,u));
+      if(f.ondas)w*=1+f.ondas*Math.sin(u*f.frec+ph)*sstep(0.35,0.95,u);
+      if(f.ruido)w*=1+f.ruido*(Math.sin(u*23+ph)*.55+Math.sin(u*47+ph*2.3)*.3)*sstep(.25,1,u);
+      const nx=Math.cos(th),ny=Math.sin(th);cen.push([px,py,th,w]);der.push([px+nx*w,py+ny*w]);izq.push([px-nx*w,py-ny*w]);
+      px+=Math.sin(th)*ds;py-=Math.cos(th)*ds;}
+    const p=der.concat(izq.reverse());p.centro=cen;return p;
+  }
   const N=22,der=[],izq=[],ph=r()*TAU;
   for(let i=0;i<=N;i++){
     const u=i/N;let w=W*anchoF(f.forma,u);
@@ -246,10 +258,11 @@ function trazar(x,p){
   x.lineTo(p[p.length-1][0],p[p.length-1][1]);x.closePath();
 }
 function pintarPetalo(x,L,W,c,r,o={}){
-  const f={forma:o.forma||'ovalo',ondas:o.ondas,frec:o.frec||18,curva:o.curva,ruido:o.ruido};
+  const f={forma:o.forma||'ovalo',ondas:o.ondas,frec:o.frec||18,curva:o.curva,ruido:o.ruido,curl:o.curl,lado:o.lado??1};
   const p=formaPetalo(L,W,f,r);
   trazar(x,p);
-  const g=x.createLinearGradient(0,0,0,-L);
+  const cen=p.centro,pt=cen?cen[cen.length-1]:[0,-L],pm=cen?cen[Math.round(cen.length*.55)]:[0,-L*.55];
+  const g=cen?x.createLinearGradient(0,0,pm[0]*1.8,pm[1]*1.8):x.createLinearGradient(0,0,0,-L);
   g.addColorStop(0,css(o.base||mix(mul(c,0.52),[70,82,46],o.verde??0.18)));
   g.addColorStop(o.medio??0.38,css(c));
   g.addColorStop(1,css(mix(c,[255,252,246],o.luz??0.28)));
@@ -276,7 +289,18 @@ function pintarPetalo(x,L,W,c,r,o={}){
     x.fillStyle=g2;x.fillRect(fx-W*.15,-L,W*.3,L);
   }
   const nv=o.venas??4;
-  if(nv){
+  if(cen){
+    if(nv){x.strokeStyle=css(mul(c,luma(c)>0.85?0.62:0.5),0.3);x.lineWidth=Math.max(0.35,L*0.007);
+      for(let i=0;i<nv;i++){const sd=nv===1?0:i/(nv-1)*2-1;x.beginPath();
+        for(let k=1;k<cen.length-3;k++){const[cx0,cy0,th,w]=cen[k],q=sd*w*.75;k===1?x.moveTo(cx0+Math.cos(th)*q,cy0+Math.sin(th)*q):x.lineTo(cx0+Math.cos(th)*q,cy0+Math.sin(th)*q);}x.stroke();}}
+    // lomo del pétalo donde se enrolla: le pega la luz
+    const a0=Math.round(cen.length*.5),a1=Math.round(cen.length*.82);
+    x.beginPath();for(let k=a0;k<=a1;k++){const q=cen[k];k===a0?x.moveTo(q[0],q[1]):x.lineTo(q[0],q[1]);}
+    x.strokeStyle=css(mix(c,[255,255,255],.75),.32*o.curl);x.lineWidth=W*.55;x.lineCap='round';x.stroke();
+    x.beginPath();for(let k=a1;k<cen.length;k++){const q=cen[k];k===a1?x.moveTo(q[0],q[1]):x.lineTo(q[0],q[1]);}
+    x.strokeStyle=css(mul(c,.55),.2*o.curl);x.lineWidth=W*.5;x.stroke();
+  }
+  if(nv&&!cen){
     x.strokeStyle=css(mul(c,luma(c)>0.85?0.62:0.5),0.32);x.lineWidth=Math.max(0.35,L*0.007);
     for(let i=0;i<nv;i++){
       const s=nv===1?0:i/(nv-1)*2-1, ex=s*W*anchoF(f.forma,0.82)*0.8+(f.curva||0)*L*0.3;
@@ -290,6 +314,8 @@ function pintarPetalo(x,L,W,c,r,o={}){
   trazar(x,p);
   x.strokeStyle=css(o.contorno||tinta(c),0.45);x.lineWidth=Math.max(0.45,L*0.008);x.lineJoin='round';x.stroke();
 }
+// Pétalo con la punta enrollada hacia afuera (lado -1 izquierda, 1 derecha).
+function petaloVuelto(x,L,W,c,r,o,vuelta,lado){pintarPetalo(x,L,W,c,r,{...o,curl:vuelta,lado:lado||(r()<.5?-1:1)*.35});}
 // anillo de pétalos alrededor del centro; los de atrás se pintan primero
 function anillo(x,{n,r0,L,W,c,r,giro=0,jit=0.12,o={}}){
   const angs=[];for(let k=0;k<n;k++)angs.push(giro+k/n*TAU+(r()-0.5)*jit);
@@ -426,8 +452,10 @@ const PINTA={
   tulipan(x,R,c,r){
     // copa cerrada: dos pétalos de atrás asoman arriba, dos a los lados y uno al frente
     const o={forma:'copa',venas:0,luz:.32,verde:.2,arrugas:.7,ruido:.03,medio:.5,borde:1.8};
-    const pet=[[-.1,-.13,1.04,.3,.72],[.1,.13,1.04,.3,.74],[-.2,-.16,.95,.34,.88],[.2,.16,.95,.34,.9],[0,0,.9,.38,1]];
-    for(const[a,dx,L,W,k]of pet){x.save();x.translate(dx*R,0);x.rotate(a+(r()-.5)*.06);pintarPetalo(x,L*R,W*R,mul(variar(c,r,.03),k),r,o);x.restore();}
+    // atrás normales; a los lados y al frente la punta se abre y se enrolla un poco hacia afuera
+    const pet=[[-.1,-.13,1.04,.3,.72,0],[.1,.13,1.04,.3,.74,0],[-.24,-.17,1.0,.34,.88,-1],[.24,.17,1.0,.34,.9,1],[0,0,.94,.38,1,0]];
+    for(const[a,dx,L,W,k,ld]of pet){x.save();x.translate(dx*R,0);x.rotate(a+(r()-.5)*.06);const cc=mul(variar(c,r,.03),k);
+      if(k<.8)pintarPetalo(x,L*R,W*R,cc,r,o);else petaloVuelto(x,L*R,W*R,cc,r,{...o,curva:ld*.06},ld?.45:.3,ld);x.restore();}
     x.fillStyle=css(mix(VERDE,c,.2));x.beginPath();x.ellipse(0,-.02*R,.1*R,.06*R,0,0,TAU);x.fill();
   },
   clavel(x,R,c,r){
@@ -451,11 +479,11 @@ const PERFIL={
   lirio(x,R,c,r){
     const ch=mix(c,[90,140,60],.45),sp=mix(c,[110,30,30],.8);
     x.fillStyle=css(VERDE);x.beginPath();x.ellipse(0,-.05*R,.06*R,.12*R,0,0,TAU);x.fill();
-    const pet=(a,L,W,k,cu)=>{x.save();x.translate(0,-.12*R);x.rotate(a);
-      pintarPetalo(x,L*R,W*R,mul(variar(c,r,.04),k),r,{forma:'lanza',venas:1,luz:.4,base:ch,medio:.42,puntos:sp,arrugas:.3,borde:1.6,curva:cu});x.restore();};
+    const pet=(a,L,W,k,cu)=>{x.save();x.translate(0,-.12*R);x.rotate(a);const ld=Math.abs(a)<.15?0:Math.sign(a);
+      petaloVuelto(x,L*R,W*R,mul(variar(c,r,.04),k),r,{forma:'lanza',venas:1,luz:.4,base:ch,medio:.42,puntos:sp,arrugas:.3,borde:1.6,curva:cu},.85,ld);x.restore();};
     // trompeta: tres pétalos atrás, abiertos y con la punta vuelta hacia afuera
-    pet(-.78,1.02,.22,.8,-.38);pet(.8,1.02,.22,.82,.38);pet(.04,1.06,.21,.76,.08);
-    pet(-.42,.98,.24,.96,-.32);pet(.44,.98,.24,1,.32);
+    pet(-.62,1.15,.22,.8,0);pet(.64,1.15,.22,.82,0);pet(.04,1.12,.21,.76,0);
+    pet(-.3,1.1,.24,.96,0);pet(.32,1.1,.24,1,0);
     // los estambres: palitos delgados y largos que salen de la boca de la flor
     estambresLirio(x,R,r,-.2*R);
   },
@@ -467,6 +495,27 @@ const PERFIL={
     x.save();x.translate(0,-.7*R);x.scale(1,.36);estambres(x,50,.06*R,.24*R,[34,26,36],[22,18,28],r,R);
     disco(x,.1*R,[196,206,168],[110,128,92],r,0,()=>[0,0,0],[50,60,40]);x.restore();
     for(const[a,L,W,k]of[[-.32,.66,.6,.96],[.34,.68,.6,1]]){x.save();x.translate(0,-.1*R);x.rotate(a+(r()-.5)*.1);pintarPetalo(x,L*R,W*R,mul(variar(c,r,.04),k),r,o);x.restore();}
+  },
+  rosa(x,R,c,r){
+    // copa vista de lado: sépalos abajo, pétalos de afuera con el borde enrollado y el botón apretado al centro
+    const v=[70,104,62];
+    for(const a of[-2.3,2.3,-2.8,2.8]){x.save();x.translate(0,-.08*R);x.rotate(a);pintarPetalo(x,.32*R,.05*R,v,r,{forma:'lanza',venas:0,base:mul(v,.7),contorno:mul(v,.4)});x.restore();}
+    x.fillStyle=css(v);x.beginPath();x.ellipse(0,-.08*R,.12*R,.09*R,0,0,TAU);x.fill();
+    const o={venas:2,luz:.25,verde:.03,arrugas:.3,ruido:.04,medio:.42,borde:1.6};
+    const pet=(a,dx,L,W,k,vu,ld)=>{x.save();x.translate(dx*R,-.12*R);x.rotate(a);const cc=mul(variar(c,r,.04),k);
+      if(vu)petaloVuelto(x,L*R,W*R,cc,r,o,vu,ld);else pintarPetalo(x,L*R,W*R,cc,r,o);x.restore();};
+    pet(0,0,.98,.5,.68,0,0);                       // pétalo de atrás
+    pet(-1.0,-.05,.82,.5,.8,.5,-1);pet(1.0,.05,.82,.5,.82,.5,1);   // abiertos a los lados
+    pet(-.18,-.06,.9,.36,.86,0,0);pet(.2,.06,.9,.36,.88,0,0);          // botón apretado
+    pet(-.5,-.04,.8,.46,.94,.42,-1);pet(.52,.04,.8,.46,.96,.42,1);    // de adelante, enrollados
+    pet(0,0,.5,.52,1,.3,0);                                           // el de más adelante, con la punta hacia quien mira
+    // la boca de la rosa vista un poco desde arriba: espiral de pétalos en media luna, aplastado
+    x.save();x.translate(0,-.86*R);x.scale(1,.4);const tk=css(tinta(c),.5);x.lineWidth=Math.max(.5,R*.008);
+    for(let k=0;k<8;k++){const rr=R*(.42-.045*k),a0=k*2.15+r()*.3,a1=a0+2.4,off=rr*.2,am=(a0+a1)/2,ox=-Math.cos(am)*off,oy=-Math.sin(am)*off;
+      x.beginPath();x.arc(0,0,rr,a0,a1);x.arc(ox,oy,rr*.78,a1-.15,a0+.15,true);x.closePath();
+      const gg=x.createRadialGradient(ox,oy,rr*.6,0,0,rr);gg.addColorStop(0,css(mul(c,.5+.04*k)));gg.addColorStop(.8,css(mul(c,.9)));gg.addColorStop(1,css(mix(c,[255,250,245],.3)));
+      x.fillStyle=gg;x.fill();x.strokeStyle=tk;x.stroke();}
+    x.restore();
   },
   peonia(x,R,c,r){
     // pétalos de guarda caídos abajo y un tazón de pétalos arrugados encima
