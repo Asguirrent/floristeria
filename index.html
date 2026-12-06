@@ -427,7 +427,7 @@ const PINTA={
     anillo(x,{n:8,r0:.08*R,L:.86*R,W:.36*R,c,r,jit:.15,o:{forma:'abanico',ondas:.12,frec:40,venas:3,luz:.3,arrugas:.4}});
     disco(x,.14*R,[250,210,70],[200,140,30],r,90,u=>mix([230,180,40],[150,100,20],u),[120,80,20],.07);
   },
-  lirio(x,R,c,r){
+  lirioFrente(x,R,c,r){
     // seis pétalos largos con surco central, puntitos y la punta un poco curvada
     const ch=mix(c,[90,140,60],.45),sp=mix(c,[110,30,30],.8);
     const pet=a=>({forma:'lanza',venas:1,luz:.35,base:ch,medio:.42,puntos:sp,arrugas:.3,borde:1.5,curva:(r()-.5)*.14});
@@ -477,15 +477,27 @@ const PINTA={
 /* ====== flores de perfil: la base queda en (0,0) y la flor crece hacia arriba ====== */
 const PERFIL={
   lirio(x,R,c,r){
-    const ch=mix(c,[90,140,60],.45),sp=mix(c,[110,30,30],.8);
-    x.fillStyle=css(VERDE);x.beginPath();x.ellipse(0,-.05*R,.06*R,.12*R,0,0,TAU);x.fill();
-    const pet=(a,L,W,k,cu)=>{x.save();x.translate(0,-.12*R);x.rotate(a);const ld=Math.abs(a)<.15?0:Math.sign(a);
-      petaloVuelto(x,L*R,W*R,mul(variar(c,r,.04),k),r,{forma:'lanza',venas:1,luz:.4,base:ch,medio:.42,puntos:sp,arrugas:.3,borde:1.6,curva:cu},.85,ld);x.restore();};
-    // trompeta: tres pétalos atrás, abiertos y con la punta vuelta hacia afuera
-    pet(-.62,1.15,.22,.8,0);pet(.64,1.15,.22,.82,0);pet(.04,1.12,.21,.76,0);
-    pet(-.3,1.1,.24,.96,0);pet(.32,1.1,.24,1,0);
-    // los estambres: palitos delgados y largos que salen de la boca de la flor
-    estambresLirio(x,R,r,-.2*R);
+    // trompeta: un tubo corto, la boca con la garganta verde y seis pétalos que se
+    // abren y se doblan hacia afuera y hacia abajo; ninguno queda parado
+    const ch=mix(c,[90,140,60],.5),sp=mix(c,[110,30,30],.8),inc=(r()-.5)*.25,ab=.9+r()*.25;
+    x.rotate(inc);
+    x.fillStyle=css(VERDE);x.beginPath();x.ellipse(0,-.05*R,.055*R,.1*R,0,0,TAU);x.fill();
+    const o={forma:'lanza',venas:1,luz:.42,base:ch,medio:.45,puntos:sp,arrugas:.28,borde:1.6};
+    const tep=(a,y,L,W,k,cu,ld,extra={})=>{x.save();x.translate(0,y*R);x.rotate(a);
+      pintarPetalo(x,L*R,W*R,mul(variar(c,r,.04),k),r,{...o,curl:cu,lado:ld,...extra});x.restore();};
+    // tubo
+    x.save();x.translate(0,-.08*R);pintarPetalo(x,.3*R,.11*R,mix(c,ch,.35),r,{forma:'tira',venas:2,base:ch,luz:.1,borde:.6});x.restore();
+    // atrás: el del centro es corto y redondeado (se va hacia atrás), los de los lados bajan
+    tep(0,-.32,.55,.26,.66,0,1,{forma:'ovalo',puntos:null});
+    tep(-1.05*ab,-.3,.98,.22,.78,.9,-1);tep(1.05*ab,-.3,.98,.22,.8,.9,1);
+    // garganta de la boca
+    x.save();x.translate(0,-.36*R);const g=x.createRadialGradient(0,0,0,0,0,.2*R);g.addColorStop(0,css(mix(ch,[60,90,40],.4)));g.addColorStop(1,css(mix(c,ch,.3)));
+    x.fillStyle=g;x.beginPath();x.ellipse(0,0,.2*R,.07*R,0,0,TAU);x.fill();x.restore();
+    // adelante: dos que se abren y se enrollan, y uno que cae hacia quien mira
+    tep(-.55*ab,-.34,1.0,.24,.95,.85,-1);tep(.55*ab,-.34,1.0,.24,1,.85,1);
+    tep(Math.PI+(r()-.5)*.3,-.38,.42,.24,1.04,.25,r()<.5?-1:1,{forma:'ovalo',puntos:null,luz:.5});
+    // los estambres: palitos delgados que salen de la boca por delante de los pétalos
+    estambresLirio(x,R,r,-.36*R);
   },
   amapola(x,R,c,r){
     const o={forma:'abanico',ondas:.08,frec:15,ruido:.11,venas:0,arrugas:1.4,luz:.22,verde:.04,medio:.42};
@@ -526,7 +538,7 @@ const PERFIL={
   }
 };
 function estambresLirio(x,R,r,y0){
-  for(let k=0;k<7;k++){const pist=k===6,a=-Math.PI/2+(pist?.08:(k/5-.5)*.75)+(r()-.5)*.12,l=R*(pist?1.05:.92+r()*.2),cv=(pist?.1:(k/5-.5)*.5);
+  for(let k=0;k<7;k++){const pist=k===6,a=-Math.PI/2+(pist?.05:(k/5-.5)*.9)+(r()-.5)*.12,l=R*(pist?1.0:.85+r()*.18),cv=(pist?.1:(k/5-.5)*.6);
     const ex=Math.cos(a)*l,ey=y0+Math.sin(a)*l,mx=Math.cos(a-cv)*l*.55,my=y0+Math.sin(a-cv)*l*.55;
     x.strokeStyle=css(pist?[130,160,88]:[168,176,120]);x.lineWidth=Math.max(.5,R*.008);x.lineCap='round';
     x.beginPath();x.moveTo(0,y0);x.quadraticCurveTo(mx,my,ex,ey);x.stroke();
@@ -670,7 +682,7 @@ const TIPOS={
   anemona:{nombre:"Anémona",sig:"anticipación",grupo:"flor",vista:"frente",tam:.92,colores:[["Blanca","#E8EEF5"],["Roja","#C8243A"],["Morada","#6E3D9A"],["Rosa","#E77FA4"]]},
   ranunculo:{nombre:"Ranúnculo",sig:"encanto",grupo:"flor",vista:"frente",tam:.9,colores:[["Coral","#E85C4A"],["Durazno","#F4B6A8"],["Blanco","#F6EFE4"],["Amarillo","#F2C744"],["Fucsia","#D9457A"]]},
   tulipan:{nombre:"Tulipán",sig:"cariño sincero",grupo:"flor",vista:"lado",tam:1.25,colores:[["Rosado","#F27BA0"],["Rojo","#D62839"],["Amarillo","#F7D046"],["Morado","#7B3FA0"],["Blanco","#F6F2EA"],["Naranja","#F28A3A"]]},
-  lirio:{nombre:"Lirio",sig:"pureza",grupo:"flor",vista:"frente",tam:1.05,colores:[["Blanco","#F7F3EA"],["Rosa","#F0A3B8"],["Naranja","#F2913D"],["Amarillo","#F4D35E"]]},
+  lirio:{nombre:"Lirio",sig:"pureza",grupo:"flor",vista:"lado",tam:1.1,colores:[["Blanco","#F7F3EA"],["Rosa","#F0A3B8"],["Naranja","#F2913D"],["Amarillo","#F4D35E"]]},
   dalia:{nombre:"Dalia",sig:"gratitud",grupo:"flor",vista:"frente",tam:.95,colores:[["Vino","#8E1B32"],["Rosa","#E98BA8"],["Naranja","#F08A3C"],["Blanca","#F5EFE6"],["Lila","#B69ADB"]]},
   crisantemo:{nombre:"Crisantemo",sig:"alegría y larga vida",grupo:"flor",vista:"frente",tam:.88,colores:[["Amarillo","#F0C030"],["Blanco","#F3EFE4"],["Rosa","#E77FA4"],["Naranja","#E58A2E"],["Morado","#8E4FA8"]]},
   gerbera:{nombre:"Gerbera",sig:"alegría",grupo:"flor",vista:"frente",tam:.92,colores:[["Rosa","#F0568A"],["Naranja","#F57C2A"],["Roja","#D7263D"],["Amarilla","#F7C531"],["Blanca","#F5F1EA"]]},
@@ -691,7 +703,7 @@ const TIPOS={
 function pintarCabeza(tipo,hex,R,sq,phi,spin,seed,perfil){
   const half=Math.ceil(R*1.45),[cv,x]=lienzo(half*2,half*2),T=TIPOS[tipo];
   x.translate(half,half);
-  if(perfil&&PERFIL[tipo]){PERFIL[tipo](x,R,hex2rgb(hex),rng(seed));return{cv,half};}
+  if((perfil||tipo==='lirio')&&PERFIL[tipo]){PERFIL[tipo](x,R,hex2rgb(hex),rng(seed));return{cv,half};}
   if(T.vista==='frente'){
     const g=x.createRadialGradient(R*.1,R*.14,R*.1,R*.1,R*.14,R*1.05);g.addColorStop(0,'rgba(50,35,20,.22)');g.addColorStop(1,'rgba(50,35,20,0)');
     x.fillStyle=g;x.beginPath();x.arc(R*.1,R*.14,R*1.05,0,TAU);x.fill();
