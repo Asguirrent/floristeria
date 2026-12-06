@@ -162,6 +162,7 @@ textarea{width:100%;min-height:90px;margin-top:12px;border:1px solid var(--tinta
 .herramientas{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px 10px calc(12px + env(safe-area-inset-bottom))}
 .herramientas button{border:1px solid var(--tinta);border-radius:999px;padding:10px 16px;font-size:14px;font-weight:600;background:var(--papel);min-height:42px}
 .herramientas .principal{background:var(--tinta);color:var(--papel)}
+@media(max-width:520px){.herramientas{gap:6px;padding:8px 6px calc(10px + env(safe-area-inset-bottom))}.herramientas button{padding:8px 11px;font-size:13px;min-height:38px}}
 .aviso{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:var(--tinta);color:var(--papel);border-radius:999px;padding:9px 16px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:90vw;text-align:center}
 .aviso.ver{opacity:1}
 .enlace{position:absolute;left:50%;top:60px;transform:translateX(-50%);width:min(520px,92vw);background:var(--blanco);border:1px solid var(--tinta);padding:12px;font-size:14px}
@@ -172,6 +173,7 @@ textarea{width:100%;min-height:90px;margin-top:12px;border:1px solid var(--tinta
   <canvas id="lienzo" aria-label="Tu ramo de flores"></canvas>
   <div class="herramientas">
     <button id="otraVez">Verlo otra vez</button>
+    <button id="nota" aria-pressed="false">Ocultar nota</button>
     <button id="guardar">Guardar imagen</button>
     <button id="compartir" class="principal">Compartir</button>
     <button id="volver">Ir a la floristería</button>
@@ -1227,7 +1229,7 @@ function cuadro(x,m,t){
   if(m.heroe)return;
   papelFrente(x,m,easeOut(clamp01((t-m.tP)/.9)));
   if(!m.s.papel||t>m.tP)cinta(x,m,clamp01((t-m.tR)/.6));
-  dibujarCarta(x,m,t);
+  if(!notaOculta)dibujarCarta(x,m,t);
 }
 
 /* -------- portada y vista de envoltura -------- */
@@ -1250,8 +1252,10 @@ function dibujarEnvoltura(){
 /* -------- abrir, cerrar, guardar, compartir -------- */
 function medir(){vw=innerWidth;vh=innerHeight;cv.width=Math.round(vw*DPR);cv.height=Math.round(vh*DPR);cx.setTransform(DPR,0,0,DPR,0,0);}
 function bucle(now){if(!M)return;cx.setTransform(DPR,0,0,DPR,0,0);cuadro(cx,M,(now-t0)/1000);anim=requestAnimationFrame(bucle);}
+let notaOculta=false;
+function ponerNota(oculta){notaOculta=oculta;const b=$('nota');b.textContent=oculta?'Mostrar nota':'Ocultar nota';b.setAttribute('aria-pressed',oculta);}
 function abrirRamo(s){
-  ramoEstado=JSON.parse(JSON.stringify(s));
+  ramoEstado=JSON.parse(JSON.stringify(s));ponerNota(false);$('nota').hidden=!(s.carta||'').trim();
   try{history.replaceState(null,'','#r-'+codificar(ramoEstado));}catch(e){}
   $('ramo').hidden=false;document.body.style.overflow='hidden';medir();cx.fillStyle='#F4F1EC';cx.fillRect(0,0,vw,vh);
   const ir=()=>{M=construir(ramoEstado,vw,vh);t0=performance.now();cancelAnimationFrame(anim);anim=requestAnimationFrame(bucle);};
@@ -1284,7 +1288,7 @@ $('nombreTienda').textContent=CONFIG.nombreTienda;$('titulo').textContent=CONFIG
 $('propio').addEventListener('input',e=>{estado.carta=e.target.value;guardarLocal();});
 $('guia').onclick=ramoGuia;$('vaciar').onclick=()=>{estado.flores=[];refrescar();};
 $('armar').onclick=()=>{if(estado.flores.length)abrirRamo(estado);};
-$('otraVez').onclick=()=>{t0=performance.now();};$('guardar').onclick=guardarImagen;$('compartir').onclick=compartir;$('volver').onclick=cerrarRamo;
+$('otraVez').onclick=()=>{t0=performance.now();};$('nota').onclick=()=>ponerNota(!notaOculta);$('guardar').onclick=guardarImagen;$('compartir').onclick=compartir;$('volver').onclick=cerrarRamo;
 let rz=0;
 addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{ajustarTitulo();dibujarHeroe();dibujarEnvoltura();
   if(!$('ramo').hidden&&ramoEstado){const t=performance.now()-t0;medir();M=construir(ramoEstado,vw,vh);t0=performance.now()-t;}},200);});
