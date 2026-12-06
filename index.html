@@ -960,7 +960,7 @@ function pintarFondo(vw,vh,B,C){
   x.fillStyle=x.createPattern(textura(),'repeat');x.fillRect(0,0,vw,vh);
   const w=Math.min(vw*.92,.9*B),h=.92*B;x.fillStyle='#EAE5DD';x.fillRect(vw/2-w/2,C.y-.46*B,w,h);
   x.globalAlpha=.6;x.fillStyle=x.createPattern(textura(),'repeat');x.fillRect(vw/2-w/2,C.y-.46*B,w,h);x.globalAlpha=1;
-  x.fillStyle='#1C1B19';x.font='600 13px Archivo,sans-serif';x.textBaseline='top';x.fillText(CONFIG.nombreTienda,18,18);
+
   return c;
 }
 function prepararCarta(texto,vw){
