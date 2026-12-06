@@ -233,6 +233,7 @@ function formaPetalo(L,W,f,r){
   for(let i=0;i<=N;i++){
     const u=i/N;let w=W*anchoF(f.forma,u);
     if(f.ondas)w*=1+f.ondas*Math.sin(u*f.frec+ph)*sstep(0.35,0.95,u);
+    if(f.ruido)w*=1+f.ruido*(Math.sin(u*23+ph)*.55+Math.sin(u*47+ph*2.3)*.3+Math.sin(u*9+ph*.7)*.4)*sstep(0.25,1,u);
     const cv=(f.curva||0)*L*Math.sin(Math.PI*u*0.9);
     der.push([w+cv,-L*u]);izq.push([-w+cv,-L*u]);
   }
@@ -244,7 +245,7 @@ function trazar(x,p){
   x.lineTo(p[p.length-1][0],p[p.length-1][1]);x.closePath();
 }
 function pintarPetalo(x,L,W,c,r,o={}){
-  const f={forma:o.forma||'ovalo',ondas:o.ondas,frec:o.frec||18,curva:o.curva};
+  const f={forma:o.forma||'ovalo',ondas:o.ondas,frec:o.frec||18,curva:o.curva,ruido:o.ruido};
   const p=formaPetalo(L,W,f,r);
   trazar(x,p);
   const g=x.createLinearGradient(0,0,0,-L);
@@ -259,7 +260,20 @@ function pintarPetalo(x,L,W,c,r,o={}){
     const cc=r()<0.5?mul(c,0.78):mix(c,[255,255,255],0.5);
     gg.addColorStop(0,css(cc,0.22));gg.addColorStop(1,css(cc,0));x.fillStyle=gg;x.fillRect(px-rr,py-rr,rr*2,rr*2);
   }
-  if(o.mancha){const m=o.mancha,gg=x.createRadialGradient(0,0,0,0,0,L*m.r);gg.addColorStop(0,css(m.c,0.95));gg.addColorStop(0.7,css(m.c,0.85));gg.addColorStop(1,css(m.c,0));x.fillStyle=gg;x.fillRect(-L,-L,2*L,2*L);}
+  if(o.mancha){const m=o.mancha;for(let k=0;k<4;k++){const ox=(r()-.5)*W*.35,oy=-L*r()*.12,rr=L*m.r*(.7+r()*.5),gg=x.createRadialGradient(ox,oy,0,ox,oy,rr);gg.addColorStop(0,css(m.c,0.9));gg.addColorStop(0.6,css(m.c,0.75));gg.addColorStop(1,css(m.c,0));x.fillStyle=gg;x.fillRect(ox-rr,oy-rr,2*rr,2*rr);}}
+  if(o.arrugas){
+    const n=Math.round(10+o.arrugas*30),osc=mul(c,luma(c)>0.85?0.55:0.38);
+    for(let i=0;i<n;i++){
+      const s=r()*2-1,x0=s*W*0.25,ex=s*W*anchoF(f.forma,0.8)*1.1+(r()-.5)*W*.25,ey=-L*(0.62+r()*0.36),amp=W*(0.02+r()*0.05),fase=r()*TAU;
+      const camino=()=>{x.beginPath();for(let k=0;k<=8;k++){const t=k/8,px=x0+(ex-x0)*t+Math.sin(t*7+fase)*amp*t,py=-L*0.05+(ey+L*0.05)*t;k?x.lineTo(px,py):x.moveTo(px,py);}};
+      camino();x.strokeStyle=css(osc,0.16+r()*0.22);x.lineWidth=Math.max(.35,L*(0.003+r()*0.008));x.stroke();
+      x.save();x.translate(W*0.025,0);camino();x.strokeStyle=css([255,255,255],0.12+r()*0.12);x.lineWidth=Math.max(.3,L*0.004);x.stroke();x.restore();
+    }
+    // un pliegue: banda oscura con borde claro
+    const fx=(r()-.5)*W*.8,g2=x.createLinearGradient(fx-W*.15,0,fx+W*.15,0);
+    g2.addColorStop(0,css(osc,0));g2.addColorStop(.5,css(osc,.18*o.arrugas));g2.addColorStop(.56,css([255,255,255],.2*o.arrugas));g2.addColorStop(1,css([255,255,255],0));
+    x.fillStyle=g2;x.fillRect(fx-W*.15,-L,W*.3,L);
+  }
   const nv=o.venas??4;
   if(nv){
     x.strokeStyle=css(mul(c,luma(c)>0.85?0.62:0.5),0.32);x.lineWidth=Math.max(0.35,L*0.007);
@@ -269,9 +283,11 @@ function pintarPetalo(x,L,W,c,r,o={}){
     }
   }
   if(o.puntos){x.fillStyle=css(o.puntos,0.75);for(let k=0;k<14;k++){const u=0.08+r()*0.4,w=W*anchoF(f.forma,u)*0.6;x.beginPath();x.ellipse((r()-0.5)*2*w,-L*u,L*0.012+r()*L*0.01,L*0.02,0,0,TAU);x.fill();}}
+  trazar(x,p);x.strokeStyle=css(mix(c,[255,255,255],.6),.32*(o.borde??1));x.lineWidth=Math.max(1,L*.045);x.stroke();
+  const gs=x.createRadialGradient(0,0,0,0,0,L*.5);gs.addColorStop(0,css(mul(c,.28),.38*(o.sombra??1)));gs.addColorStop(1,css(mul(c,.28),0));x.fillStyle=gs;x.fillRect(-L*.5,-L*.5,L,L);
   x.restore();
   trazar(x,p);
-  x.strokeStyle=css(o.contorno||tinta(c),0.62);x.lineWidth=Math.max(0.5,L*0.011);x.lineJoin='round';x.stroke();
+  x.strokeStyle=css(o.contorno||tinta(c),0.45);x.lineWidth=Math.max(0.45,L*0.008);x.lineJoin='round';x.stroke();
 }
 // anillo de pétalos alrededor del centro; los de atrás se pintan primero
 function anillo(x,{n,r0,L,W,c,r,giro=0,jit=0.12,o={}}){
@@ -331,26 +347,41 @@ const PINTA={
     const an=[[5,.95,.46],[5,.8,.42],[5,.64,.36],[4,.48,.3],[3,.33,.22]];
     an.forEach(([n,L,W],i)=>{
       if(i===2){const g=x.createRadialGradient(0,0,0,0,0,.45*R);g.addColorStop(0,css(mul(c,.4),.45));g.addColorStop(1,css(mul(c,.4),0));x.fillStyle=g;x.beginPath();x.arc(0,0,.45*R,0,TAU);x.fill();}
-      anillo(x,{n,r0:.04*R,L:L*R,W:W*R,c:mul(c,1-i*.06),r,giro:i*.75,o:{venas:5,luz:.22,verde:.05}});
+      anillo(x,{n,r0:.04*R,L:L*R,W:W*R,c:mul(c,1-i*.06),r,giro:i*.75,o:{venas:3,luz:.22,verde:.05,arrugas:.35,ruido:.05}});
     });
     x.strokeStyle=css(tinta(c),.6);x.lineWidth=Math.max(.6,R*.014);
     for(let k=0;k<3;k++){x.beginPath();x.arc(0,0,R*(.05+k*.05),k*1.7,k*1.7+3.6);x.stroke();}
   },
   peonia(x,R,c,r){
-    const an=[[7,.95,.46],[7,.8,.42],[8,.62,.32],[9,.46,.24],[10,.32,.16]];
-    an.forEach(([n,L,W],i)=>anillo(x,{n,r0:.03*R,L:L*R,W:W*R,c:mix(mul(c,1-i*.04),[255,248,246],i*.06),r,giro:i*.6,o:{ondas:.1+i*.03,frec:22,venas:6,luz:.35,verde:.05}}));
-    estambres(x,14,.02*R,.12*R,[230,200,120],[240,205,80],r,R);
+    const o={ondas:.12,frec:20,ruido:.12,arrugas:.8,venas:2,luz:.42,verde:.02,medio:.5};
+    anillo(x,{n:7,r0:.05*R,L:.98*R,W:.52*R,c:mul(c,.82),r,o});
+    anillo(x,{n:6,r0:.05*R,L:.8*R,W:.46*R,c:mul(c,.9),r,giro:.5,o});
+    const g=x.createRadialGradient(0,0,0,0,0,.6*R);g.addColorStop(0,css(mul(c,.35),.35));g.addColorStop(1,css(mul(c,.35),0));x.fillStyle=g;x.beginPath();x.arc(0,0,.6*R,0,TAU);x.fill();
+    const masa=[];for(let k=0;k<44;k++){const rr=Math.pow(r(),.7)*.5*R,a=r()*TAU;masa.push({rr,a,px:Math.cos(a)*rr,py:Math.sin(a)*rr*.92});}
+    masa.sort((p,q)=>q.rr-p.rr);
+    for(const m of masa){x.save();x.translate(m.px,m.py);
+      const sg=x.createRadialGradient(0,R*.02,0,0,R*.02,R*.17);sg.addColorStop(0,css(mul(c,.3),.35));sg.addColorStop(1,css(mul(c,.3),0));x.fillStyle=sg;x.beginPath();x.arc(0,R*.02,R*.17,0,TAU);x.fill();
+      x.rotate(m.a+Math.PI/2+(r()-.5)*1.4);
+      const L=(.22+r()*.16)*R*(1-m.rr/R*.4),k=m.rr/(.5*R);
+      pintarPetalo(x,L,L*.7,mix(mul(variar(c,r,.06),.86+.14*(1-k)),[255,244,244],(1-k)*.12),r,{...o,forma:'abanico',ondas:.18,frec:28,arrugas:.6,sombra:1.3});
+      x.restore();}
+    // centro lleno: pétalos pequeños y claros que se cierran
+    for(let k=0;k<9;k++){const ang=k/9*TAU+r()*.4;x.save();x.translate(Math.cos(ang)*.04*R,Math.sin(ang)*.04*R);x.rotate(ang+Math.PI/2+(r()-.5)*.6);
+      pintarPetalo(x,(.14+r()*.06)*R,.11*R,mix(c,[255,240,240],.15),r,{forma:'abanico',ondas:.2,frec:28,venas:1,luz:.45,arrugas:.4,sombra:.6});x.restore();}
   },
   amapola(x,R,c,r){
-    anillo(x,{n:4,r0:.02*R,L:.95*R,W:.72*R,c:mul(c,.9),r,giro:Math.PI/4,jit:.3,o:{forma:'abanico',ondas:.05,frec:14,venas:9,luz:.25,mancha:{c:[28,18,30],r:.26}}});
-    anillo(x,{n:2,r0:.02*R,L:.85*R,W:.62*R,c,r,giro:.1,jit:.4,o:{forma:'abanico',ondas:.05,frec:14,venas:9,luz:.3,mancha:{c:[28,18,30],r:.24}}});
-    estambres(x,46,.12*R,.26*R,[40,30,40],[30,24,36],r,R);
-    disco(x,.12*R,[176,190,150],[96,116,80],r,0,()=>[0,0,0],[50,60,40]);
-    x.strokeStyle=css([40,36,50],.8);x.lineWidth=Math.max(.5,R*.012);
-    for(let k=0;k<9;k++){const a=k/9*TAU;x.beginPath();x.moveTo(0,0);x.lineTo(Math.cos(a)*.11*R,Math.sin(a)*.11*R);x.stroke();}
+    // pétalos de papel de seda: dos atrás, dos a los lados, uno adelante que tapa un poco el centro
+    const o={forma:'abanico',ondas:.08,frec:15,ruido:.11,venas:0,arrugas:1.5,luz:.2,verde:.04,medio:.42,mancha:{c:[24,14,24],r:.34}};
+    const pet=[[-.55,1.02,.8,.8],[.6,1.0,.8,.82],[-1.85,.94,.74,.92],[1.9,.95,.74,.95]];
+    for(const[a,L,W,k]of pet){x.save();x.rotate(a+(r()-.5)*.15);pintarPetalo(x,L*R,W*R,mul(variar(c,r,.05),k),r,o);x.restore();}
+    for(const a of[Math.PI-.35+(r()-.5)*.2]){x.save();x.rotate(a);pintarPetalo(x,.9*R,.72*R,c,r,{...o,mancha:{c:[24,14,24],r:.22}});x.restore();}
+    estambres(x,64,.1*R,.27*R,[34,26,36],[22,18,28],r,R);
+    disco(x,.11*R,[196,206,168],[110,128,92],r,0,()=>[0,0,0],[50,60,40]);
+    x.strokeStyle=css([44,38,56],.85);x.lineWidth=Math.max(.5,R*.011);
+    for(let k=0;k<10;k++){const a=k/10*TAU;x.beginPath();x.moveTo(Math.cos(a)*.02*R,Math.sin(a)*.02*R);x.lineTo(Math.cos(a)*.105*R,Math.sin(a)*.105*R);x.stroke();}
   },
   anemona(x,R,c,r){
-    anillo(x,{n:6,r0:.03*R,L:.86*R,W:.5*R,c,r,jit:.2,o:{forma:'abanico',venas:7,luz:.35,verde:.25}});
+    anillo(x,{n:6,r0:.03*R,L:.86*R,W:.5*R,c,r,jit:.2,o:{forma:'abanico',venas:5,luz:.35,verde:.25,arrugas:.45,ruido:.06}});
     estambres(x,70,.1*R,.27*R,[50,40,70],[34,30,60],r,R);
     disco(x,.11*R,[60,60,90],[18,16,30],r,30,()=>[70,70,110],[10,10,20],.06);
   },
@@ -360,7 +391,7 @@ const PINTA={
     x.fillStyle=css(mix(c,[120,150,70],.5));x.beginPath();x.arc(0,0,.05*R,0,TAU);x.fill();
   },
   cosmos(x,R,c,r){
-    anillo(x,{n:8,r0:.08*R,L:.86*R,W:.36*R,c,r,jit:.15,o:{forma:'abanico',ondas:.12,frec:40,venas:5,luz:.3}});
+    anillo(x,{n:8,r0:.08*R,L:.86*R,W:.36*R,c,r,jit:.15,o:{forma:'abanico',ondas:.12,frec:40,venas:3,luz:.3,arrugas:.4}});
     disco(x,.14*R,[250,210,70],[200,140,30],r,90,u=>mix([230,180,40],[150,100,20],u),[120,80,20],.07);
   },
   lirio(x,R,c,r){
@@ -383,11 +414,9 @@ const PINTA={
   // flores de perfil: la base queda en (0,0) y la flor crece hacia arriba
   tulipan(x,R,c,r){
     x.fillStyle=css(VERDE);x.beginPath();x.ellipse(0,-.04*R,.12*R,.08*R,0,0,TAU);x.fill();
-    const o={venas:5,luz:.25,verde:.25};
-    x.save();x.translate(0,-.02*R);pintarPetalo(x,1.02*R,.36*R,mul(c,.8),r,o);x.restore();
-    x.save();x.translate(-.1*R,0);x.rotate(-.2);pintarPetalo(x,.95*R,.32*R,mul(c,.92),r,o);x.restore();
-    x.save();x.translate(.1*R,0);x.rotate(.2);pintarPetalo(x,.95*R,.32*R,mul(c,.95),r,o);x.restore();
-    x.save();x.translate(0,.01*R);pintarPetalo(x,.92*R,.3*R,c,r,{...o,luz:.32});x.restore();
+    const o={forma:'hoja',venas:2,luz:.3,verde:.22,arrugas:.4,ruido:.04,medio:.45};
+    const pet=[[-.5,-.1,.92,.38,.76],[.5,.1,.92,.38,.78],[0,0,.86,.34,.62],[-.2,-.05,.98,.37,.92],[.22,.05,.96,.36,1]];
+    for(const[a,dx,L,W,k]of pet){x.save();x.translate(dx*R,0);x.rotate(a+(r()-.5)*.1);pintarPetalo(x,L*R,W*R,mul(variar(c,r,.04),k),r,o);x.restore();}
   },
   clavel(x,R,c,r){
     const v=[110,140,90];
@@ -541,10 +570,28 @@ function pintarCabeza(tipo,hex,R,sq,phi,spin,seed){
   return{cv,half};
 }
 function pintarRama(tipo,hex,R,seed){return RAMA[tipo](hex,R,rng(seed));}
-function hojaTallo(R,seed){
-  const r=rng(seed),L=R*1.1,W=R*.3,[cv,x]=lienzo(L,W*2.2);
-  x.translate(0,W*1.1);x.rotate(Math.PI/2);hojaSimple(x,L,W,mix([74,112,58],[104,140,74],r()),r,'hoja');
-  return{cv,w:L,h:W*2.2};
+function hojaTallo(R,seed,tipo){
+  const r=rng(seed),L=R*(1+r()*.35),W=R*(.26+r()*.08),[cv,x]=lienzo(L,W*2.4);
+  const c=mix([52,86,62],[86,118,70],r());
+  x.translate(0,W*1.2);x.rotate(Math.PI/2);
+  pintarPetalo(x,L,W,c,r,{forma:'hoja',ondas:.07,frec:64,ruido:.05,venas:0,base:mul(c,.75),medio:.45,luz:.22,contorno:mul(c,.38),arrugas:.25,curva:(r()-.5)*.12});
+  x.strokeStyle=css(mix(c,[220,232,190],.35),.8);x.lineWidth=Math.max(.5,L*.012);x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(L*.03,-L*.5,0,-L*.93);x.stroke();
+  x.strokeStyle=css(mul(c,.55),.45);x.lineWidth=Math.max(.35,L*.006);
+  for(let i=1;i<9;i++){const u=i/10,w=W*anchoF('hoja',u)*.85;for(const s of[-1,1]){x.beginPath();x.moveTo(0,-L*u);x.quadraticCurveTo(s*w*.5,-L*(u+.03),s*w,-L*(u+.08));x.stroke();}}
+  return{cv,w:L,h:W*2.4};
+}
+// botón cerrado en un tallo fino y curvo (como en las láminas)
+function pintarCapullo(hex,R,seed){
+  const r=rng(seed),c=hex2rgb(hex),W=R*.9,H=R*2.4,[cv,x]=lienzo(W,H),cur=(r()-.5)*R*.7;
+  x.strokeStyle=css([70,96,58]);x.lineWidth=Math.max(.8,R*.025);x.lineCap='round';
+  const tx=W/2+cur,ty=H*.16;x.beginPath();x.moveTo(W/2,H);x.bezierCurveTo(W/2-cur*.6,H*.6,tx+cur*.2,H*.35,tx,ty);x.stroke();
+  x.save();x.translate(tx,ty);x.rotate(cur/R*.6);
+  const v=[92,124,70];
+  pintarPetalo(x,R*.34,R*.13,c,r,{venas:2,luz:.2,verde:.3,arrugas:.4});
+  x.save();x.rotate(-.35);pintarPetalo(x,R*.24,R*.07,v,r,{forma:'lanza',venas:1,base:mul(v,.7),contorno:mul(v,.4)});x.restore();
+  x.save();x.rotate(.35);pintarPetalo(x,R*.24,R*.07,v,r,{forma:'lanza',venas:1,base:mul(v,.7),contorno:mul(v,.4)});x.restore();
+  x.restore();
+  return{cv,w:W,h:H};
 }
 
 let TEXTURA=null;
@@ -699,13 +746,20 @@ function construir(s,vw,vh,op={}){
     const bx=Hc.x+Math.cos(ang)*A*.35,by=Hc.y+Math.sin(ang)*Bv*.35+.1*B;
     atras.push({x:bx,y:by,ang:Math.atan2(by-T.y,bx-T.x)+Math.PI/2+(r()-.5)*.2,img:pintarRama(f.t,f.c,.13*B,hashStr(f.t+i)),fase:r()*TAU,ancla:0});});
   const hojas=[];
-  if(n){const nh=Math.min(9,4+Math.round(n/3));for(let i=0;i<nh;i++){const ang=(-205+230*(i+.5)/nh)*Math.PI/180;
-    hojas.push({x:Hc.x+Math.cos(ang)*A*.78,y:Hc.y+Math.sin(ang)*Bv*.78+.05*B,ang:ang+(r()-.5)*.4,img:hojaTallo(.13*B,hashStr('h'+i)),fase:r()*TAU,hoja:1});}}
+  if(n){const nh=Math.min(16,6+Math.round(n/2));for(let i=0;i<nh;i++){const ang=(-215+250*(i+.5)/nh+(r()-.5)*14)*Math.PI/180,d=.55+r()*.4;
+    hojas.push({x:Hc.x+Math.cos(ang)*A*d,y:Hc.y+Math.sin(ang)*Bv*d+.06*B,ang:ang+(r()-.5)*.5,img:hojaTallo(.15*B,hashStr('h'+i)),fase:r()*TAU,hoja:1});}
+    // ramillete sin papel: hojas a lo largo de los tallos, como en las láminas
+    if(!s.papel){for(let i=0;i<10;i++){const t=.18+.55*r(),ld=i%2?1:-1,px=T.x+(Hc.x-T.x)*t+ld*(.02+r()*.06)*B,py=T.y+(Hc.y-T.y)*t;
+      hojas.push({x:px,y:py,ang:-Math.PI/2+ld*(.5+r()*.7),img:hojaTallo((.17+r()*.06)*B,hashStr('t'+i)),fase:r()*TAU,hoja:1});}}
+    // botones cerrados con los colores del ramo, asomando arriba
+    const nb=Math.min(5,1+Math.round(n/4));for(let i=0;i<nb;i++){const f=cab[Math.floor(r()*cab.length)],ang=(-150+120*(i+.5)/nb+(r()-.5)*16)*Math.PI/180;
+      const ax=Hc.x+Math.cos(ang)*A*.75,ay=Hc.y+Math.sin(ang)*Bv*.75;
+      entre.push({x:ax,y:ay,ang:Math.atan2(ay-T.y,ax-T.x)+Math.PI/2+(r()-.5)*.3,img:pintarCapullo(f.c,.12*B,hashStr('b'+i)),fase:r()*TAU,ancla:.05});}}
   const gap=Math.max(.1,Math.min(.28,2.6/Math.max(n,1)));let tt=1.2;heads.forEach(h=>{h.t=tt;tt+=gap;});
   [...atras,...hojas].forEach((e,i)=>e.t=.5+i*.08);
   entre.forEach((e,i)=>e.t=1+i*.12);
   const tP=Math.max(tt,1.8)+.4,tR=tP+.75,tL=tR+.55;
-  if(carta){carta.x=vw/2-carta.w/2;carta.y=Math.min(T.y+.24*B+6,vh-barra-carta.h-6);}
+  if(carta){carta.x=vw/2-carta.w/2;carta.y=Math.min(T.y+(s.papel?.24:.33)*B+6,vh-barra-carta.h-6);}
   return{s,B,C,T,A,Bv,heads,atras,entre,hojas,tP,tR,tL,carta,tallos:heads.length+entre.length,heroe:!!op.heroe,
     fondo:op.heroe?null:pintarFondo(vw,vh,B,C)};
 }
@@ -774,8 +828,8 @@ function cinta(x,m,a){
   x.restore();
 }
 function tallosAbajo(x,m,prog){
-  if(prog<=0)return;const{B,T}=m,n=Math.min(16,Math.max(3,m.tallos));
-  for(let i=0;i<n;i++){const o=(i/(n-1)-.5)*.05*B,L=.2*B*prog*(.85+((i*37)%10)/50);
+  if(prog<=0)return;const{B,T}=m,n=Math.min(16,Math.max(3,m.tallos)),suelto=!m.s.papel;
+  for(let i=0;i<n;i++){const o=(i/(n-1)-.5)*(suelto?.09:.05)*B,L=(suelto?.3:.2)*B*prog*(.85+((i*37)%10)/50);
     x.strokeStyle='#3F5A31';x.lineWidth=.015*B;x.lineCap='butt';x.beginPath();x.moveTo(T.x+o*.5,T.y);x.lineTo(T.x+o*1.5,T.y+L);x.stroke();
     x.strokeStyle='#7E9E5E';x.lineWidth=.008*B;x.stroke();x.fillStyle='#B7C99A';x.beginPath();x.ellipse(T.x+o*1.5,T.y+L,.007*B,.0035*B,0,0,TAU);x.fill();}
 }
@@ -869,7 +923,7 @@ setTimeout(dibujarHeroe,60);
 function leerHash(){const mm=location.hash.match(/^#r-([a-z2-7]+)/i);if(!mm)return;const s=decodificar(mm[1]);if(s&&s.flores.length&&$('ramo').hidden)abrirRamo(s);}
 leerHash();addEventListener('hashchange',leerHash);
 // acceso para pruebas desde la consola
-window.FLORISTERIA={get estado(){return estado;},refrescar,abrirRamo,codificar};
+window.FLORISTERIA={get estado(){return estado;},refrescar,abrirRamo,codificar,pintarCabeza,pintarRama};
 setTimeout(()=>{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{DESCARGAS=d;}).catch(()=>{});},0);
 }
 </script>
