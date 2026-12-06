@@ -1267,8 +1267,42 @@ function fisica(dt){
   else{const acc=-38*GIRO.phi-4.2*GIRO.v;GIRO.v+=acc*dt;GIRO.phi+=GIRO.v*dt;
     const ay=-60*GIRO.y-5.5*GIRO.vy;GIRO.vy+=ay*dt;GIRO.y+=GIRO.vy*dt;if(Math.abs(GIRO.y)<.05&&Math.abs(GIRO.vy)<.5){GIRO.y=0;GIRO.vy=0;}if(Math.abs(GIRO.phi)<1e-4&&Math.abs(GIRO.v)<1e-3){GIRO.phi=0;GIRO.v=0;}}
 }
+/* -------- hojitas y pétalos que se sueltan al mover el ramo -------- */
+const HOJITAS=[];
+function soltarHojitas(m,dt){
+  if(!m.heads.length&&!m.atras.length)return;
+  const fuerza=Math.abs(GIRO.v)*1.1+Math.abs(GIRO.vy)/m.B*4;
+  let n=fuerza*dt*14;if(fuerza<.25)n=0;
+  while(n>0&&HOJITAS.length<140){
+    if(n<1&&Math.random()>n)break;n--;
+    const fuente=m.heads.length?m.heads[Math.floor(Math.random()*m.heads.length)]:m.atras[Math.floor(Math.random()*m.atras.length)];
+    const dx=fuente.x-m.T.x,dy=fuente.y-m.T.y,c=Math.cos(GIRO.phi),sn=Math.sin(GIRO.phi);
+    const px=m.T.x+dx*c-dy*sn+(Math.random()-.5)*(fuente.R||20),py=m.T.y+dx*sn+dy*c+GIRO.y+(Math.random()-.5)*(fuente.R||20);
+    const hoja=!fuente.f||Math.random()<.4,col=hoja?mix([70,110,60],[120,150,90],Math.random()):mix(hex2rgb(fuente.f.c),[255,255,255],Math.random()*.25);
+    const tam=m.B*(hoja?.022:.019)*(.7+Math.random()*.7);
+    HOJITAS.push({x:px,y:py,vx:-GIRO.v*m.B*.35*(.5+Math.random())+(Math.random()-.5)*60,vy:-GIRO.vy*.25-40-Math.random()*60,
+      rot:Math.random()*TAU,vr:(Math.random()-.5)*6,giro:Math.random()*TAU,vg:3+Math.random()*5,tam,hoja,col,vida:0,fase:Math.random()*TAU});
+  }
+}
+function moverHojitas(dt){
+  for(let i=HOJITAS.length-1;i>=0;i--){const h=HOJITAS[i];h.vida+=dt;
+    h.vy+=140*dt;h.vx*=Math.pow(.35,dt);h.vy*=Math.pow(.55,dt);
+    h.x+=(h.vx+Math.sin(h.vida*3+h.fase)*28)*dt;h.y+=h.vy*dt;h.rot+=h.vr*dt;h.giro+=h.vg*dt;
+    if(h.y>vh+30||h.vida>6)HOJITAS.splice(i,1);}
+}
+function pintarHojitas(x){
+  for(const h of HOJITAS){const a=Math.min(1,(6-h.vida)/1.5);
+    x.save();x.globalAlpha=a;x.translate(h.x,h.y);x.rotate(h.rot);x.scale(Math.max(.15,Math.abs(Math.cos(h.giro))),1);
+    const L=h.tam*2,W=h.tam*(h.hoja?.75:1);
+    x.beginPath();x.moveTo(0,-L/2);x.quadraticCurveTo(W,-L*.15,0,L/2);x.quadraticCurveTo(-W,-L*.15,0,-L/2);x.closePath();
+    const cc=Math.cos(h.giro)<0?mul(h.col,.8):h.col;x.fillStyle=css(cc);x.fill();
+    x.strokeStyle=css(mul(cc,.6),.5);x.lineWidth=.6;x.stroke();
+    if(h.hoja){x.strokeStyle=css(mix(cc,[230,240,210],.5),.7);x.beginPath();x.moveTo(0,-L*.4);x.lineTo(0,L*.45);x.stroke();}
+    x.restore();}
+}
 function bucle(now){if(!M)return;const dt=Math.min(.05,(now-(antes||now))/1000);antes=now;fisica(dt);
   const t=(now-t0)/1000;cx.setTransform(DPR,0,0,DPR,0,0);cuadro(cx,M,t);
+  if(t>M.tR){soltarHojitas(M,dt);}moverHojitas(dt);pintarHojitas(cx);
   if(!GIRO.visto&&t>M.tL+1.5){GIRO.visto=true;aviso('Toca y arrastra el ramo para moverlo');}
   anim=requestAnimationFrame(bucle);}
 // arrastrar con el dedo o el mouse
@@ -1282,7 +1316,7 @@ cv.addEventListener('pointerup',soltar);cv.addEventListener('pointercancel',solt
 let notaOculta=false;
 function ponerNota(oculta){notaOculta=oculta;const b=$('nota');b.textContent=oculta?'Mostrar nota':'Ocultar nota';b.setAttribute('aria-pressed',oculta);}
 function abrirRamo(s){
-  ramoEstado=JSON.parse(JSON.stringify(s));ponerNota(false);GIRO.phi=0;GIRO.v=0;GIRO.y=0;GIRO.vy=0;GIRO.dedo=false;$('nota').hidden=!(s.carta||'').trim();
+  ramoEstado=JSON.parse(JSON.stringify(s));ponerNota(false);GIRO.phi=0;GIRO.v=0;GIRO.y=0;GIRO.vy=0;GIRO.dedo=false;HOJITAS.length=0;$('nota').hidden=!(s.carta||'').trim();
   try{history.replaceState(null,'','#r-'+codificar(ramoEstado));}catch(e){}
   $('ramo').hidden=false;document.body.style.overflow='hidden';medir();cx.fillStyle='#F4F1EC';cx.fillRect(0,0,vw,vh);
   const ir=()=>{M=construir(ramoEstado,vw,vh);t0=performance.now();cancelAnimationFrame(anim);anim=requestAnimationFrame(bucle);};
