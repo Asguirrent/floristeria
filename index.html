@@ -158,7 +158,8 @@ textarea{width:100%;min-height:90px;margin-top:12px;border:1px solid var(--tinta
 
 <style>
 #ramo{position:fixed;inset:0;z-index:50;background:var(--papel)}
-#lienzo{position:absolute;inset:0;width:100%;height:100%;display:block}
+#lienzo{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#lienzo:active{cursor:grabbing}
 .herramientas{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px 10px calc(12px + env(safe-area-inset-bottom))}
 .herramientas button{border:1px solid var(--tinta);border-radius:999px;padding:10px 16px;font-size:14px;font-weight:600;background:var(--papel);min-height:42px}
 .herramientas .principal{background:var(--tinta);color:var(--papel)}
@@ -1211,24 +1212,31 @@ function dibujarCarta(x,m,t){
   x.fillStyle='#2A2420';x.font=c.font;x.textAlign='center';x.textBaseline='top';let resto=chars;
   c.lineas.forEach((l,i)=>{if(resto<=0)return;x.fillText(l.slice(0,resto),c.x+c.w/2,c.y+15+i*c.fs*1.3);resto-=l.length+1;});x.restore();
 }
+// giro del ramo cuando se arrastra: ángulo, velocidad y si hay un dedo encima
+const GIRO={phi:0,v:0,dedo:false,meta:0,visto:false};
 function cuadro(x,m,t){
-  const{B,T}=m,amp=Math.min(1,t/2);
+  const{B,T}=m,amp0=Math.min(1,t/2),vivo=!m.heroe;
   if(m.fondo)x.drawImage(m.fondo,0,0,vw,vh);
   if(m.anim)m.anim(x,t);
+  // todo el ramo gira alrededor del amarre; las flores de afuera se atrasan por la inercia
+  const amp=amp0;
+  const bal=(e,t,a)=>balanceo(e,t,a)+(vivo?Math.max(-.35,Math.min(.35,-GIRO.v*.05*(.4+(e.rr??.7)))):0);
+  if(vivo){x.save();x.translate(T.x,T.y);x.rotate(GIRO.phi);x.translate(-T.x,-T.y);}
   papelAtras(x,m,easeOut(clamp01((t-m.tP)/.8)));
   const sp=easeOut(clamp01(t/1.1));
   if(!m.heroe||!m.s.papel)tallosAbajo(x,m,sp);
-  m.heads.forEach((h,i)=>{const a=balanceo(h,t,amp),[px,py]=rotarEn(T,h.x,h.y,a);tallo(x,T,px,py,B,sp,i,m.tallos);});
-  m.entre.forEach((e,i)=>{const a=balanceo(e,t,amp),[px,py]=rotarEn(T,e.x,e.y,a);tallo(x,T,px,py,B,sp,i+m.heads.length,m.tallos);});
-  const ramita=e=>{const p=easeOutBack(clamp01((t-e.t)/.7));if(p<=0)return;const a=balanceo(e,t,amp),[px,py]=rotarEn(T,e.x,e.y,a);
+  m.heads.forEach((h,i)=>{const a=bal(h,t,amp),[px,py]=rotarEn(T,h.x,h.y,a);tallo(x,T,px,py,B,sp,i,m.tallos);});
+  m.entre.forEach((e,i)=>{const a=bal(e,t,amp),[px,py]=rotarEn(T,e.x,e.y,a);tallo(x,T,px,py,B,sp,i+m.heads.length,m.tallos);});
+  const ramita=e=>{const p=easeOutBack(clamp01((t-e.t)/.7));if(p<=0)return;const a=bal(e,t,amp),[px,py]=rotarEn(T,e.x,e.y,a);
     x.save();x.translate(px,py);x.rotate(e.ang+a*1.6);x.scale(p,p);
     if(e.hoja)x.drawImage(e.img.cv,0,-e.img.h/2,e.img.w,e.img.h);else x.drawImage(e.img.cv,-e.img.w/2,-e.img.h*(1-e.ancla),e.img.w,e.img.h);x.restore();};
   m.atras.forEach(ramita);m.hojas.forEach(ramita);m.entre.forEach(ramita);
-  m.heads.forEach(h=>{const p=clamp01((t-h.t)/.6);if(p<=0)return;const s=easeOutBack(p),a=balanceo(h,t,amp),[px,py]=rotarEn(T,h.x,h.y,a);
+  m.heads.forEach(h=>{const p=clamp01((t-h.t)/.6);if(p<=0)return;const s=easeOutBack(p),a=bal(h,t,amp),[px,py]=rotarEn(T,h.x,h.y,a);
     x.save();x.globalAlpha=Math.min(1,p*3);x.translate(px,py);x.rotate(h.lado?h.ang+a*1.5:a*1.5);x.scale(s,s);const hf=h.img.half;x.drawImage(h.img.cv,-hf,-hf,hf*2,hf*2);x.restore();});
   if(m.heroe)return;
   papelFrente(x,m,easeOut(clamp01((t-m.tP)/.9)));
   if(!m.s.papel||t>m.tP)cinta(x,m,clamp01((t-m.tR)/.6));
+  x.restore();
   if(!notaOculta)dibujarCarta(x,m,t);
 }
 
@@ -1251,11 +1259,26 @@ function dibujarEnvoltura(){
 
 /* -------- abrir, cerrar, guardar, compartir -------- */
 function medir(){vw=innerWidth;vh=innerHeight;cv.width=Math.round(vw*DPR);cv.height=Math.round(vh*DPR);cx.setTransform(DPR,0,0,DPR,0,0);}
-function bucle(now){if(!M)return;cx.setTransform(DPR,0,0,DPR,0,0);cuadro(cx,M,(now-t0)/1000);anim=requestAnimationFrame(bucle);}
+let antes=0;
+function fisica(dt){
+  if(GIRO.dedo){const prev=GIRO.phi;GIRO.phi+=(GIRO.meta-GIRO.phi)*Math.min(1,dt*14);GIRO.v=(GIRO.phi-prev)/Math.max(dt,1e-3);}
+  else{const acc=-38*GIRO.phi-4.2*GIRO.v;GIRO.v+=acc*dt;GIRO.phi+=GIRO.v*dt;if(Math.abs(GIRO.phi)<1e-4&&Math.abs(GIRO.v)<1e-3){GIRO.phi=0;GIRO.v=0;}}
+}
+function bucle(now){if(!M)return;const dt=Math.min(.05,(now-(antes||now))/1000);antes=now;fisica(dt);
+  const t=(now-t0)/1000;cx.setTransform(DPR,0,0,DPR,0,0);cuadro(cx,M,t);
+  if(!GIRO.visto&&t>M.tL+1.5){GIRO.visto=true;aviso('Toca y arrastra el ramo para mecerlo');}
+  anim=requestAnimationFrame(bucle);}
+// arrastrar con el dedo o el mouse
+function metaDesde(e){if(!M)return 0;const dx=e.clientX-M.T.x,dy=M.T.y-e.clientY;return Math.max(-.75,Math.min(.75,Math.atan2(dx,Math.max(40,dy))*.9));}
+let inicio=0;
+cv.addEventListener('pointerdown',e=>{if(!M)return;GIRO.dedo=true;inicio=metaDesde(e)-GIRO.phi;GIRO.meta=GIRO.phi;try{cv.setPointerCapture(e.pointerId);}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!GIRO.dedo)return;GIRO.meta=Math.max(-.75,Math.min(.75,metaDesde(e)-inicio));});
+const soltar=()=>{GIRO.dedo=false;};
+cv.addEventListener('pointerup',soltar);cv.addEventListener('pointercancel',soltar);
 let notaOculta=false;
 function ponerNota(oculta){notaOculta=oculta;const b=$('nota');b.textContent=oculta?'Mostrar nota':'Ocultar nota';b.setAttribute('aria-pressed',oculta);}
 function abrirRamo(s){
-  ramoEstado=JSON.parse(JSON.stringify(s));ponerNota(false);$('nota').hidden=!(s.carta||'').trim();
+  ramoEstado=JSON.parse(JSON.stringify(s));ponerNota(false);GIRO.phi=0;GIRO.v=0;GIRO.dedo=false;$('nota').hidden=!(s.carta||'').trim();
   try{history.replaceState(null,'','#r-'+codificar(ramoEstado));}catch(e){}
   $('ramo').hidden=false;document.body.style.overflow='hidden';medir();cx.fillStyle='#F4F1EC';cx.fillRect(0,0,vw,vh);
   const ir=()=>{M=construir(ramoEstado,vw,vh);t0=performance.now();cancelAnimationFrame(anim);anim=requestAnimationFrame(bucle);};
