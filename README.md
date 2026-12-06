@@ -9,6 +9,7 @@ Todas las flores están dibujadas con código en `<canvas>`, en estilo de lámin
 - **15 flores:** girasol, margarita, rosa, peonía, amapola, anémona, ranúnculo, tulipán, lirio, dalia, crisantemo, gerbera, cosmos, clavel y hortensia.
 - **4 rellenos:** velo de novia, lavanda, dedalera y delfinio.
 - **5 follajes:** eucalipto, helecho, olivo, ruscus y pampa.
+- Cinco fondos (lámina, herbario, acuarela, noche con luciérnagas y luz de ventana con sombra de hojas).
 - Papel en tres formas (cono, abanico y doble papel) y cinco lazos (moño, moño doble, colas largas, moño plano y cordel), con colores sugeridos y un selector para cualquier color.
 - Mensajes listos para elegir, o uno propio.
 - Guardar el ramo como imagen PNG y compartirlo con un enlace.
@@ -30,7 +31,7 @@ Al inicio del `<script>` en `index.html` está el bloque `CONFIG`:
 - `nombreTienda` y `titulo`: el nombre de la tienda y la palabra grande de la portada.
 - `mensajes`: la lista de mensajes que se pueden elegir. Cada uno es `["Título corto", "Texto de la carta"]`.
 - `papeles` y `cintas`: los colores sugeridos.
-- `formasPapel` y `lazos`: las formas de envolver y de amarrar que aparecen para elegir.
+- `formasPapel`, `lazos` y `fondos`: las formas de envolver, de amarrar y los fondos que aparecen para elegir.
 - `ramoGuia`: el ramo que se carga con el botón "Ramo de la guía".
 - `ramoPortada`: las flores del ramo de la portada.
 
