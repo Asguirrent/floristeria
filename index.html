@@ -798,20 +798,49 @@ const elegido={};Object.keys(TIPOS).forEach(k=>elegido[k]=0);
 const guardarLocal=()=>{try{localStorage.setItem('floristeria2',JSON.stringify(estado));}catch(e){}};
 function cargarLocal(){try{const s=JSON.parse(localStorage.getItem('floristeria2')||'null');if(s&&Array.isArray(s.flores)){s.flores=s.flores.filter(f=>TIPOS[f.t]);estado=Object.assign(estado,s);}}catch(e){}}
 const B32='abcdefghijklmnopqrstuvwxyz234567';
+function objetoRamo(s){
+  return{f:s.flores.map(f=>f.t+'.'+f.c.replace('#','')).join(','),p:s.papel?s.papel.replace('#',''):'',c:s.cinta.replace('#',''),pf:s.forma||'cono',lz:s.lazo||'clasico',fd:s.fondo||'lamina',m:s.carta};
+}
 function codificar(s){
-  const o={f:s.flores.map(f=>f.t+'.'+f.c.replace('#','')).join(','),p:s.papel?s.papel.replace('#',''):'',c:s.cinta.replace('#',''),pf:s.forma||'cono',lz:s.lazo||'clasico',fd:s.fondo||'lamina',m:s.carta};
-  const bytes=new TextEncoder().encode(JSON.stringify(o));let out='',bits=0,val=0;
+  const bytes=new TextEncoder().encode(JSON.stringify(objetoRamo(s)));let out='',bits=0,val=0;
   for(const b of bytes){val=((val<<8)|b)&0xffff;bits+=8;while(bits>=5){out+=B32[(val>>>(bits-5))&31];bits-=5;}}
   if(bits>0)out+=B32[(val<<(5-bits))&31];return out;
 }
 function decodificar(txt){
   try{const arr=[];let bits=0,val=0;
     for(const ch of txt.toLowerCase()){const i=B32.indexOf(ch);if(i<0)continue;val=((val<<5)|i)&0xffff;bits+=5;if(bits>=8){arr.push((val>>>(bits-8))&255);bits-=8;}}
-    const o=JSON.parse(new TextDecoder().decode(Uint8Array.from(arr))),hx=/^[0-9a-fA-F]{6}$/;
+    return desdeObjeto(JSON.parse(new TextDecoder().decode(Uint8Array.from(arr))));
+  }catch(e){return null;}
+}
+function desdeObjeto(o){
+  try{const hx=/^[0-9a-fA-F]{6}$/;
     const flores=(o.f||'').split(',').filter(Boolean).map(v=>{const[t,c]=v.split('.');return{t,c:'#'+c};}).filter(f=>TIPOS[f.t]&&hx.test(f.c.slice(1))).slice(0,60);
     return{flores,papel:hx.test(o.p||'')?'#'+o.p:null,cinta:hx.test(o.c||'')?'#'+o.c:'#B3202E',forma:CONFIG.formasPapel.some(f=>f[0]===o.pf)?o.pf:'cono',lazo:CONFIG.lazos.some(l=>l[0]===o.lz)?o.lz:'clasico',fondo:CONFIG.fondos.some(l=>l[0]===o.fd)?o.fd:'lamina',carta:String(o.m||'').slice(0,220)};
   }catch(e){return null;}
 }
+
+/* ---- enlace para compartir: el ramo va comprimido en ?r= (el # se pierde en algunas apps) ---- */
+const b64url=bytes=>{let bin='';bytes.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
+async function comprimir(txt){
+  if(!window.CompressionStream)return null;
+  const cs=new CompressionStream('deflate-raw'),w=cs.writable.getWriter();w.write(new TextEncoder().encode(txt));w.close();
+  return b64url(new Uint8Array(await new Response(cs.readable).arrayBuffer()));
+}
+async function descomprimir(t){
+  const bin=atob(t.replace(/-/g,'+').replace(/_/g,'/')),ds=new DecompressionStream('deflate-raw'),w=ds.writable.getWriter();
+  w.write(Uint8Array.from(bin,c=>c.charCodeAt(0)));w.close();return await new Response(ds.readable).text();
+}
+async function codigoRamo(s){
+  try{const z=await comprimir(JSON.stringify(objetoRamo(s)));if(z)return'z'+z;}catch(e){}
+  return codificar(s);
+}
+async function leerCodigo(c){
+  if(!c)return null;
+  if(c[0]==='z'){try{return desdeObjeto(JSON.parse(await descomprimir(c.slice(1))));}catch(e){return null;}}
+  return decodificar(c);
+}
+const baseEnlace=()=>location.href.split(/[?#]/)[0];
+const enClaude=()=>!!(window.claude&&typeof window.claude.use==='function');
 
 /* ========================= tienda ========================= */
 function lamina(tipo,hex,cv){
@@ -1317,12 +1346,13 @@ let notaOculta=false;
 function ponerNota(oculta){notaOculta=oculta;const b=$('nota');b.textContent=oculta?'Mostrar nota':'Ocultar nota';b.setAttribute('aria-pressed',oculta);}
 function abrirRamo(s){
   ramoEstado=JSON.parse(JSON.stringify(s));ponerNota(false);GIRO.phi=0;GIRO.v=0;GIRO.y=0;GIRO.vy=0;GIRO.dedo=false;HOJITAS.length=0;$('nota').hidden=!(s.carta||'').trim();
-  try{history.replaceState(null,'','#r-'+codificar(ramoEstado));}catch(e){}
+  if(enClaude()){try{history.replaceState(null,'','#r-'+codificar(ramoEstado));}catch(e){}}
+  else codigoRamo(ramoEstado).then(c=>{try{history.replaceState(null,'',baseEnlace()+'?r='+c);}catch(e){}});
   $('ramo').hidden=false;document.body.style.overflow='hidden';medir();cx.fillStyle='#F4F1EC';cx.fillRect(0,0,vw,vh);
   const ir=()=>{M=construir(ramoEstado,vw,vh);t0=performance.now();cancelAnimationFrame(anim);anim=requestAnimationFrame(bucle);};
   (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>setTimeout(ir,30));
 }
-function cerrarRamo(){cancelAnimationFrame(anim);M=null;$('ramo').hidden=true;document.body.style.overflow='';try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}}
+function cerrarRamo(){cancelAnimationFrame(anim);M=null;$('ramo').hidden=true;document.body.style.overflow='';try{history.replaceState(null,'',baseEnlace());}catch(e){}}
 function aviso(txt){const a=$('aviso');a.textContent=txt;a.classList.add('ver');clearTimeout(a._t);a._t=setTimeout(()=>a.classList.remove('ver'),3000);}
 let DESCARGAS=null;
 function guardarImagen(){
@@ -1334,8 +1364,8 @@ function guardarImagen(){
   },'image/png');
 }
 async function compartir(){
-  if(window.claude&&typeof window.claude.use==='function'){aviso('Usa el botón Compartir de Claude: el enlace abre este mismo ramo.');return;}
-  const url=location.href.split('#')[0]+'#r-'+codificar(ramoEstado);
+  if(enClaude()){aviso('Usa el botón Compartir de Claude: el enlace abre este mismo ramo.');return;}
+  const url=baseEnlace()+'?r='+await codigoRamo(ramoEstado);
   try{if(navigator.share){await navigator.share({title:'Un ramo para ti',url});return;}}catch(e){if(e&&e.name==='AbortError')return;}
   try{await navigator.clipboard.writeText(url);aviso('Enlace copiado');return;}catch(e){}
   document.querySelector('.enlace')?.remove();const box=document.createElement('div');box.className='enlace';box.textContent='Copia este enlace:';
@@ -1356,10 +1386,14 @@ addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{ajustarTitulo
 cargarLocal();armarLaminas();refrescar();ajustarTitulo();
 (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{ajustarTitulo();dibujarHeroe();});
 setTimeout(dibujarHeroe,60);
-function leerHash(){const mm=location.hash.match(/^#r-([a-z2-7]+)/i);if(!mm)return;const s=decodificar(mm[1]);if(s&&s.flores.length&&$('ramo').hidden)abrirRamo(s);}
+async function leerHash(){
+  const q=new URLSearchParams(location.search).get('r'),mm=location.hash.match(/^#r-([a-z2-7]+)/i);
+  const s=q?await leerCodigo(q):mm?decodificar(mm[1]):null;
+  if(s&&s.flores.length&&$('ramo').hidden)abrirRamo(s);
+}
 leerHash();addEventListener('hashchange',leerHash);
 // acceso para pruebas desde la consola
-window.FLORISTERIA={get estado(){return estado;},refrescar,abrirRamo,codificar,pintarCabeza,pintarRama};
+window.FLORISTERIA={get estado(){return estado;},refrescar,abrirRamo,codificar,codigoRamo,pintarCabeza,pintarRama};
 setTimeout(()=>{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{DESCARGAS=d;}).catch(()=>{});},0);
 }
 </script>
