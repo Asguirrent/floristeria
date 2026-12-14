@@ -1013,11 +1013,16 @@ function construir(s,vw,vh,op={}){
   // ramas: espigas y velo arriba y entre flores; follaje atrás
   const atras=[],entre=[];
   const esp=ramas.filter(f=>TIPOS[f.t].grupo!=='follaje').map(f=>({f,o:r()})).sort((p,q)=>p.o-q.o).map(z=>z.f),fol=ramas.filter(f=>TIPOS[f.t].grupo==='follaje');
-  esp.forEach((f,i)=>{const m=esp.length,ang=(-165+150*(i+.5)/m+(r()-.5)*12)*Math.PI/180;
-    const dentro=f.t==='velo'?.8+r()*.3:f.t==='buganvilla'?.55+r()*.45:.9+r()*.12;
-    const ax=Hc.x+Math.cos(ang)*A*dentro,ay=Hc.y+Math.sin(ang)*Bv*dentro;
-    const R=(f.t==='velo'?.22:f.t==='buganvilla'?.25:.12)*B;
-    entre.push({x:ax,y:ay,ang:Math.atan2(ay-T.y,ax-T.x)+Math.PI/2+(r()-.5)*.15,img:pintarRama(f.t,f.c,R,hashStr(f.t+i)),fase:r()*TAU,ancla:f.t==='velo'?.6:.05});});
+  // las buganvillas rodean el ramo (arriba, a los lados y abajo); el resto va por arriba
+  const nBug=esp.filter(f=>f.t==='buganvilla').length;let iB=0,iO=0;const nO=esp.length-nBug;
+  esp.forEach((f,i)=>{const bug=f.t==='buganvilla',m=bug?nBug:nO,k=bug?iB++:iO++,
+    ang=(bug?(-225+270*(k+.5)/m):(-165+150*(k+.5)/m))*Math.PI/180+(r()-.5)*.2;
+    // en los lados y abajo la rama se ancla por el medio y es más corta, para que los racimos queden en el borde
+    const grados=ang*180/Math.PI,borde=bug&&(grados<-150||grados>-30);
+    const dentro=f.t==='velo'?.8+r()*.3:bug?(borde?1.18+r()*.12:.85+r()*.25):.9+r()*.12;
+    const ax=Hc.x+Math.cos(ang)*A*dentro,ay=Hc.y+Math.sin(ang)*Bv*dentro+(borde?.06*B:0);
+    const R=(f.t==='velo'?.22:bug?(borde?.19:.25):.12)*B;
+    entre.push({x:ax,y:ay,ang:Math.atan2(ay-T.y,ax-T.x)+Math.PI/2+(r()-.5)*.15,img:pintarRama(f.t,f.c,R,hashStr(f.t+i)),fase:r()*TAU,ancla:f.t==='velo'?.6:borde?.6:.05});});
   fol.forEach((f,i)=>{const m=fol.length,ang=(-175+170*(i+.5)/m+(r()-.5)*14)*Math.PI/180;
     const bx=Hc.x+Math.cos(ang)*A*.35,by=Hc.y+Math.sin(ang)*Bv*.35+.1*B;
     atras.push({x:bx,y:by,ang:Math.atan2(by-T.y,bx-T.x)+Math.PI/2+(r()-.5)*.2,img:pintarRama(f.t,f.c,.13*B,hashStr(f.t+i)),fase:r()*TAU,ancla:0});});
