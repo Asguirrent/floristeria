@@ -673,6 +673,29 @@ const RAMA={
       x.fillStyle=css([255,255,255],.25);x.beginPath();x.ellipse(-l*.06,-l*.5,l*.05,l*.25,0,0,TAU);x.fill();x.restore();}
     return{cv,w:W,h:H};
   },
+  buganvilla(hex,R,r){
+    // rama leñosa con racimos: cada florecita son tres brácteas de papel en forma de corazón
+    // con venas finas y, al centro, tres flores blancas diminutas en tubo
+    const c=hex2rgb(hex),W=R*2.3,H=R*2.7,[cv,x]=lienzo(W,H),madera=[112,82,62];
+    const racimos=[];
+    const rama=(x0,y0,ang,len,d)=>{const ex=x0+Math.sin(ang)*len,ey=y0-Math.cos(ang)*len,cx0=(x0+ex)/2+Math.cos(ang)*len*.12;
+      x.strokeStyle=css(madera);x.lineWidth=Math.max(.8,R*.03*(1-d*.25));x.lineCap='round';x.beginPath();x.moveTo(x0,y0);x.quadraticCurveTo(cx0,(y0+ey)/2,ex,ey);x.stroke();
+      for(let i=0;i<3;i++){const t=.3+i*.22,hx=x0+(ex-x0)*t,hy=y0+(ey-y0)*t,ld=i%2?1:-1;x.save();x.translate(hx,hy);x.rotate(ang+ld*(1+r()*.4));
+        hojaSimple(x,R*(.2+r()*.06),R*.09,mix([60,100,52],[90,128,70],r()),r,'hoja');x.restore();}
+      racimos.push([ex,ey,1-d*.18]);
+      if(d<2){rama(x0+(ex-x0)*.55,y0+(ey-y0)*.55,ang-.55-r()*.25,len*.62,d+1);rama(x0+(ex-x0)*.75,y0+(ey-y0)*.75,ang+.5+r()*.25,len*.55,d+1);}};
+    rama(W/2,H,(r()-.5)*.2,H*.42,0);
+    const triadas=[];
+    for(const[px,py,k]of racimos){const n=4+Math.floor(r()*3);for(let i=0;i<n;i++){const a=r()*TAU,d=R*.16*Math.sqrt(r())*k;triadas.push({x:px+Math.cos(a)*d,y:py+Math.sin(a)*d*.8,s:R*(.15+r()*.05)*k,g:r()*TAU,sq:.6+r()*.4});}}
+    triadas.sort((p,q)=>p.y-q.y);
+    for(const t of triadas){x.save();x.translate(t.x,t.y);x.rotate(t.g);x.scale(1,t.sq);
+      for(let p=0;p<3;p++){x.save();x.rotate(p/3*TAU+(r()-.5)*.25);
+        pintarPetalo(x,t.s,t.s*.68,variar(c,r,.07),r,{forma:'ovalo',venas:5,luz:.38,verde:.12,medio:.4,arrugas:.25,ruido:.05,borde:1.3});x.restore();}
+      for(let p=0;p<3;p++){const a=p/3*TAU+.5;x.strokeStyle=css([236,232,214]);x.lineWidth=Math.max(.6,t.s*.06);x.beginPath();x.moveTo(0,0);x.lineTo(Math.cos(a)*t.s*.3,Math.sin(a)*t.s*.3);x.stroke();
+        x.fillStyle=css([252,250,236]);x.beginPath();x.arc(Math.cos(a)*t.s*.32,Math.sin(a)*t.s*.32,t.s*.06,0,TAU);x.fill();}
+      x.restore();}
+    return{cv,w:W,h:H};
+  },
   pampa(hex,R,r){
     const c=hex2rgb(hex),W=R*1.2,H=R*3,[cv,x]=lienzo(W,H);
     tallito(x,W,H,.35,[190,170,130],R);
@@ -709,7 +732,8 @@ const TIPOS={
   helecho:{nombre:"Helecho",sig:"sinceridad",grupo:"follaje",vista:"rama",colores:[["Verde","#6C8B4E"],["Oscuro","#47663A"]]},
   olivo:{nombre:"Olivo",sig:"paz",grupo:"follaje",vista:"rama",colores:[["Plateado","#8DA088"],["Verde","#6E8A5C"]]},
   ruscus:{nombre:"Ruscus",sig:"constancia",grupo:"follaje",vista:"rama",colores:[["Verde","#4F7A44"],["Lima","#8AAE52"]]},
-  pampa:{nombre:"Pampa",sig:"libertad",grupo:"follaje",vista:"rama",colores:[["Natural","#E6D6B8"],["Rosado","#E9C3B8"],["Blanca","#F3EEE6"]]}
+  pampa:{nombre:"Pampa",sig:"libertad",grupo:"follaje",vista:"rama",colores:[["Natural","#E6D6B8"],["Rosado","#E9C3B8"],["Blanca","#F3EEE6"]]},
+  buganvilla:{nombre:"Buganvilla",sig:"pasión y alegría",grupo:"flor",vista:"rama",colores:[["Roja","#C21E32"],["Fucsia","#D6266E"],["Morada","#8E3A9E"],["Rosa","#EE8FB5"],["Naranja","#E8743A"],["Blanca","#F3EEE6"]]}
 };
 
 function pintarCabeza(tipo,hex,R,sq,phi,spin,seed,perfil){
@@ -799,7 +823,7 @@ const guardarLocal=()=>{try{localStorage.setItem('floristeria2',JSON.stringify(e
 function cargarLocal(){try{const s=JSON.parse(localStorage.getItem('floristeria2')||'null');if(s&&Array.isArray(s.flores)){s.flores=s.flores.filter(f=>TIPOS[f.t]);estado=Object.assign(estado,s);}}catch(e){}}
 const B32='abcdefghijklmnopqrstuvwxyz234567';
 function objetoRamo(s){
-  return{f:s.flores.map(f=>f.t+'.'+f.c.replace('#','')).join(','),p:s.papel?s.papel.replace('#',''):'',c:s.cinta.replace('#',''),pf:s.forma||'cono',lz:s.lazo||'clasico',fd:s.fondo||'lamina',m:s.carta};
+  return{f:s.flores.map(f=>f.t+'.'+(f.c||'').replace('#','')).join(','),p:s.papel?s.papel.replace('#',''):'',c:(s.cinta||'').replace('#',''),pf:s.forma||'cono',lz:s.lazo||'clasico',fd:s.fondo||'lamina',m:s.carta};
 }
 function codificar(s){
   const bytes=new TextEncoder().encode(JSON.stringify(objetoRamo(s)));let out='',bits=0,val=0;
@@ -830,13 +854,39 @@ async function descomprimir(t){
   const bin=atob(t.replace(/-/g,'+').replace(/_/g,'/')),ds=new DecompressionStream('deflate-raw'),w=ds.writable.getWriter();
   w.write(Uint8Array.from(bin,c=>c.charCodeAt(0)));w.close();return await new Response(ds.readable).text();
 }
+/* Formato compacto: cada flor es su número en TIPOS (no cambiar el orden de TIPOS;
+   las flores nuevas van al final), el color es su número en la lista de esa flor,
+   y los tallos iguales seguidos se cuentan. */
+const D36='0123456789abcdefghijklmnopqrstuvwxyz';
+const idxColor=(lista,hex)=>{if(!hex)return'n';const i=lista.findIndex(c=>c[1]&&c[1].toLowerCase()===hex.toLowerCase());return i>=0&&i<36?D36[i]:'#'+hex.replace('#','').toLowerCase();};
+const leerColor=(lista,t,k)=>{if(t[k]==='n')return[null,k+1];if(t[k]==='#')return['#'+t.slice(k+1,k+7),k+7];const c=lista[D36.indexOf(t[k])];return[c?c[1]:null,k+1];};
+function compacto(s){
+  const tipos=Object.keys(TIPOS),ix=(l,v,d)=>Math.max(0,l.findIndex(x=>x[0]===(v||d)));
+  let o=D36[ix(CONFIG.formasPapel,s.forma,'cono')]+D36[ix(CONFIG.lazos,s.lazo,'clasico')]+D36[ix(CONFIG.fondos,s.fondo,'lamina')];
+  o+=idxColor(CONFIG.papeles,s.papel)+idxColor(CONFIG.cintas,s.cinta);
+  const fl=s.flores;for(let i=0;i<fl.length;){let n=1;while(i+n<fl.length&&n<35&&fl[i+n].t===fl[i].t&&(fl[i+n].c||'')===(fl[i].c||''))n++;
+    o+=D36[tipos.indexOf(fl[i].t)]+idxColor(TIPOS[fl[i].t].colores,fl[i].c)+D36[n];i+=n;}
+  return o+'~'+(s.carta||'');
+}
+function desdeCompacto(t){
+  const tipos=Object.keys(TIPOS),corte=t.indexOf('~'),cab=corte<0?t:t.slice(0,corte);
+  const op=(l,ch,d)=>(l[D36.indexOf(ch)]||[d])[0];
+  const s={forma:op(CONFIG.formasPapel,cab[0],'cono'),lazo:op(CONFIG.lazos,cab[1],'clasico'),fondo:op(CONFIG.fondos,cab[2],'lamina'),flores:[],carta:corte<0?'':t.slice(corte+1,corte+221)};
+  let k=3,c;[c,k]=leerColor(CONFIG.papeles,cab,k);s.papel=c;[c,k]=leerColor(CONFIG.cintas,cab,k);s.cinta=c||'#B3202E';
+  while(k<cab.length&&s.flores.length<60){const tp=tipos[D36.indexOf(cab[k])];if(!tp)break;let col;[col,k]=leerColor(TIPOS[tp].colores,cab,k+1);const n=D36.indexOf(cab[k]);k++;
+    for(let i=0;i<n;i++)s.flores.push({t:tp,c:col});}
+  return s;
+}
 async function codigoRamo(s){
-  try{const z=await comprimir(JSON.stringify(objetoRamo(s)));if(z)return'z'+z;}catch(e){}
-  return codificar(s);
+  const bytes=new TextEncoder().encode(compacto(s));let mejor='v'+b64url(bytes);
+  try{const z=await comprimir(new TextDecoder().decode(bytes));if(z&&z.length+1<mejor.length)mejor='w'+z;}catch(e){}
+  return mejor;
 }
 async function leerCodigo(c){
   if(!c)return null;
   if(c[0]==='z'){try{return desdeObjeto(JSON.parse(await descomprimir(c.slice(1))));}catch(e){return null;}}
+  if(c[0]==='v'){try{const bin=atob(c.slice(1).replace(/-/g,'+').replace(/_/g,'/'));return desdeCompacto(new TextDecoder().decode(Uint8Array.from(bin,x=>x.charCodeAt(0))));}catch(e){return null;}}
+  if(c[0]==='w'){try{return desdeCompacto(await descomprimir(c.slice(1)));}catch(e){return null;}}
   return decodificar(c);
 }
 const baseEnlace=()=>location.href.split(/[?#]/)[0];
@@ -962,11 +1012,11 @@ function construir(s,vw,vh,op={}){
   const tipoHoja=()=>cab.length?cab[Math.floor(r()*cab.length)].t:null;
   // ramas: espigas y velo arriba y entre flores; follaje atrás
   const atras=[],entre=[];
-  const esp=ramas.filter(f=>TIPOS[f.t].grupo==='relleno'),fol=ramas.filter(f=>TIPOS[f.t].grupo==='follaje');
+  const esp=ramas.filter(f=>TIPOS[f.t].grupo!=='follaje'),fol=ramas.filter(f=>TIPOS[f.t].grupo==='follaje');
   esp.forEach((f,i)=>{const m=esp.length,ang=(-165+150*(i+.5)/m+(r()-.5)*12)*Math.PI/180;
-    const dentro=f.t==='velo'?.8+r()*.3:.9+r()*.12;
+    const dentro=f.t==='velo'?.8+r()*.3:f.t==='buganvilla'?.55+r()*.45:.9+r()*.12;
     const ax=Hc.x+Math.cos(ang)*A*dentro,ay=Hc.y+Math.sin(ang)*Bv*dentro;
-    const R=(f.t==='velo'?.22:.12)*B;
+    const R=(f.t==='velo'?.22:f.t==='buganvilla'?.2:.12)*B;
     entre.push({x:ax,y:ay,ang:Math.atan2(ay-T.y,ax-T.x)+Math.PI/2+(r()-.5)*.15,img:pintarRama(f.t,f.c,R,hashStr(f.t+i)),fase:r()*TAU,ancla:f.t==='velo'?.6:.05});});
   fol.forEach((f,i)=>{const m=fol.length,ang=(-175+170*(i+.5)/m+(r()-.5)*14)*Math.PI/180;
     const bx=Hc.x+Math.cos(ang)*A*.35,by=Hc.y+Math.sin(ang)*Bv*.35+.1*B;
@@ -1393,7 +1443,7 @@ async function leerHash(){
 }
 leerHash();addEventListener('hashchange',leerHash);
 // acceso para pruebas desde la consola
-window.FLORISTERIA={get estado(){return estado;},refrescar,abrirRamo,codificar,codigoRamo,pintarCabeza,pintarRama};
+window.FLORISTERIA={get estado(){return estado;},refrescar,abrirRamo,codificar,codigoRamo,compacto,desdeCompacto,objetoRamo,pintarCabeza,pintarRama};
 setTimeout(()=>{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{DESCARGAS=d;}).catch(()=>{});},0);
 }
 </script>
