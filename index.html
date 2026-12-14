@@ -177,7 +177,8 @@ textarea{width:100%;min-height:90px;margin-top:12px;border:1px solid var(--tinta
     <button id="nota" aria-pressed="false">Ocultar nota</button>
     <button id="guardar">Guardar imagen</button>
     <button id="compartir" class="principal">Compartir</button>
-    <button id="volver">Ir a la floristería</button>
+    <button id="editar">Editar</button>
+    <button id="volver">Floristería</button>
   </div>
   <div id="aviso" class="aviso"></div>
 </div>
@@ -1435,6 +1436,15 @@ $('propio').addEventListener('input',e=>{estado.carta=e.target.value;guardarLoca
 $('guia').onclick=ramoGuia;$('vaciar').onclick=()=>{estado.flores=[];refrescar();};
 $('armar').onclick=()=>{if(estado.flores.length)abrirRamo(estado);};
 $('otraVez').onclick=()=>{t0=performance.now();};$('nota').onclick=()=>ponerNota(!notaOculta);$('guardar').onclick=guardarImagen;$('compartir').onclick=compartir;$('volver').onclick=cerrarRamo;
+// llevar el ramo abierto a la tienda para cambiarlo: flores, colores, papel, lazo, fondo y mensaje
+$('editar').onclick=()=>{
+  const r=JSON.parse(JSON.stringify(ramoEstado));
+  Object.assign(estado,{flores:r.flores,papel:r.papel??null,cinta:r.cinta||estado.cinta,forma:r.forma||'cono',lazo:r.lazo||'clasico',fondo:r.fondo||'lamina',carta:r.carta||''});
+  estado.propio=!!estado.carta&&!CONFIG.mensajes.some(m=>m[1]===estado.carta);
+  if(estado.propio)$('propio').value=estado.carta;
+  cerrarRamo();refrescar();$('flores').scrollIntoView();aviso2('El ramo está en tu canasta: cámbialo y vuelve a armarlo');
+};
+function aviso2(t){const a=document.createElement('div');a.className='aviso ver';a.style.position='fixed';a.style.zIndex='60';a.textContent=t;document.body.appendChild(a);setTimeout(()=>{a.classList.remove('ver');setTimeout(()=>a.remove(),400);},3200);}
 let rz=0;
 addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{ajustarTitulo();dibujarHeroe();dibujarEnvoltura();
   if(!$('ramo').hidden&&ramoEstado){const t=performance.now()-t0;medir();M=construir(ramoEstado,vw,vh);t0=performance.now()-t;}},200);});
